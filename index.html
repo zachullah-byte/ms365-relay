@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude × Microsoft 365</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@300;400;500&display=swap');
+  :root {
+    --bg:#f7f6f2;--surface:#fff;--border:#e2e0d8;--accent:#1a56db;--accent2:#6c3fc5;
+    --green:#0e7a4e;--green-bg:#ecfdf5;--green-border:#a7f3d0;
+    --red:#dc2626;--yellow:#d97706;--text:#1a1a2e;--muted:#6b7280;
+    --fh:'Syne',sans-serif;--fm:'DM Mono',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--fm);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(26,86,219,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(26,86,219,.04) 1px,transparent 1px);background-size:32px 32px;pointer-events:none;}
+  .container{position:relative;max-width:520px;width:100%;}
+  .header{display:flex;align-items:center;gap:12px;margin-bottom:1.5rem;}
+  .logo-pair{display:flex;align-items:center;gap:8px;}
+  .claude-dot{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;color:white;}
+  .ms-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:28px;height:28px;}
+  .ms-grid span{border-radius:2px;}
+  .ms-grid span:nth-child(1){background:#f25022;}
+  .ms-grid span:nth-child(2){background:#7fba00;}
+  .ms-grid span:nth-child(3){background:#00a4ef;}
+  .ms-grid span:nth-child(4){background:#ffb900;}
+  .times{font-family:var(--fh);font-size:1.1rem;color:var(--muted);}
+  .header h1{font-family:var(--fh);font-size:1rem;font-weight:700;letter-spacing:-.02em;}
+  .header p{font-size:.65rem;color:var(--muted);margin-top:1px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.5rem;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,.05);}
+  .status-row{display:flex;align-items:center;gap:10px;margin-bottom:1rem;}
+  .status-dot{width:10px;height:10px;border-radius:50%;background:#d1d5db;flex-shrink:0;transition:background .3s;}
+  .status-dot.active{background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.2);animation:pulse 2s infinite;}
+  .status-dot.expired{background:var(--red);}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.5;}}
+  .status-label{font-family:var(--fh);font-size:.9rem;font-weight:700;}
+  .status-sub{margin-left:auto;font-size:.65rem;color:var(--muted);}
+  .token-bar{background:#f9fafb;border:1px solid var(--border);border-radius:8px;padding:.6rem .8rem;font-size:.62rem;color:var(--muted);word-break:break-all;line-height:1.4;max-height:48px;overflow:hidden;position:relative;margin-bottom:1rem;}
+  .token-bar::after{content:'';position:absolute;bottom:0;left:0;right:0;height:20px;background:linear-gradient(transparent,#f9fafb);}
+  .timer-row{display:flex;align-items:center;gap:8px;margin-bottom:.8rem;}
+  .timer-bar-wrap{flex:1;height:6px;background:#e5e7eb;border-radius:99px;overflow:hidden;}
+  .timer-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width 1s linear,background .5s;}
+  .timer-bar.warning{background:linear-gradient(90deg,var(--yellow),#f59e0b);}
+  .timer-bar.critical{background:linear-gradient(90deg,var(--red),#ef4444);}
+  .timer-label{font-size:.65rem;color:var(--muted);white-space:nowrap;min-width:60px;text-align:right;}
+  .btn-row{display:flex;gap:.5rem;}
+  .btn{flex:1;padding:.6rem 1rem;border-radius:8px;font-family:var(--fm);font-size:.72rem;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);transition:all .15s;}
+  .btn:hover{border-color:var(--accent);color:var(--accent);}
+  .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:white;font-weight:500;}
+  .btn-primary:hover{opacity:.88;color:white;}
+  .btn:disabled{opacity:.5;cursor:not-allowed;}
+  .scopes-card{background:var(--green-bg);border:1px solid var(--green-border);border-radius:12px;padding:1rem 1.2rem;margin-bottom:1rem;}
+  .scopes-title{font-size:.62rem;color:var(--green);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.5rem;font-weight:500;}
+  .scope-pills{display:flex;flex-wrap:wrap;gap:.35rem;}
+  .scope-pill{background:white;border:1px solid var(--green-border);border-radius:99px;padding:2px 8px;font-size:.62rem;color:var(--green);}
+  .setup-card{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:1.2rem;margin-bottom:1rem;}
+  .setup-title{font-family:var(--fh);font-size:.75rem;font-weight:700;color:var(--accent);margin-bottom:.6rem;text-transform:uppercase;letter-spacing:.06em;}
+  .setup-steps{font-size:.72rem;line-height:2;color:var(--text);}
+  .setup-steps code{background:white;border:1px solid #bfdbfe;border-radius:4px;padding:1px 6px;font-size:.68rem;color:var(--accent);}
+  .howto{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1rem 1.2rem;margin-bottom:1rem;}
+  .howto-title{font-family:var(--fh);font-size:.72rem;font-weight:700;margin-bottom:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+  .howto ol{padding-left:1.2rem;font-size:.7rem;line-height:1.9;color:var(--text);}
+  .howto ol li span{background:#eff6ff;border:1px solid #bfdbfe;border-radius:4px;padding:1px 5px;font-size:.62rem;color:var(--accent);}
+  .footer{text-align:center;font-size:.62rem;color:var(--muted);margin-top:.5rem;}
+  #signin-view{text-align:center;}
+  #signin-view h2{font-family:var(--fh);font-size:1.3rem;font-weight:800;margin-bottom:.5rem;}
+  #signin-view p{font-size:.75rem;color:var(--muted);margin-bottom:1.5rem;line-height:1.7;}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:4px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .msg{padding:.6rem .9rem;border-radius:8px;font-size:.7rem;margin-bottom:.8rem;line-height:1.6;display:none;}
+  .msg.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;display:block;}
+  .msg.info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;display:block;}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo-pair">
+      <div class="claude-dot">✦</div>
+      <span class="times">×</span>
+      <div class="ms-grid"><span></span><span></span><span></span><span></span></div>
+    </div>
+    <div>
+      <h1>Claude × Microsoft 365</h1>
+      <p>Token relay — keep this tab pinned</p>
+    </div>
+  </div>
+
+  <!-- SETUP VIEW -->
+  <div id="setup-view" style="display:none;">
+    <div class="card">
+      <div style="font-size:2rem;margin-bottom:.75rem;">⚙️</div>
+      <div style="font-family:var(--fh);font-size:1.1rem;font-weight:800;margin-bottom:.75rem;">One-time Azure setup</div>
+      <div class="setup-card">
+        <div class="setup-title">Add this file as a redirect URI</div>
+        <div class="setup-steps">
+          1. Go to <code>portal.azure.com</code> → your app → <code>Authentication</code><br>
+          2. Under <strong>Single-page application</strong> → <code>Add URI</code><br>
+          3. Copy and paste the URI shown below exactly:<br>
+          <div style="margin:.5rem 0;padding:.5rem .75rem;background:white;border:1px solid #bfdbfe;border-radius:6px;font-size:.65rem;word-break:break-all;color:#1e40af;" id="this-url">Loading...</div>
+          4. Click <code>Save</code>, then come back and sign in
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="showSignin()" style="width:100%;padding:.7rem;">
+        Done — proceed to sign in →
+      </button>
+    </div>
+  </div>
+
+  <!-- SIGN IN VIEW -->
+  <div id="signin-view" style="display:none;">
+    <div class="card">
+      <div style="font-size:2.5rem;margin-bottom:1rem;">🔐</div>
+      <h2>Sign in to get started</h2>
+      <p>This page keeps your Microsoft 365 token fresh so Claude can access your email, calendar, contacts and tasks — no Graph Explorer needed.</p>
+      <div class="msg" id="signin-msg"></div>
+      <button class="btn btn-primary" onclick="signIn()" id="signin-btn" style="width:100%;padding:.75rem;">
+        Sign in with Microsoft
+      </button>
+      <p style="margin-top:.75rem;font-size:.62rem;color:var(--muted);">A popup will open. After signing in it will redirect back here and close automatically.</p>
+    </div>
+  </div>
+
+  <!-- MAIN VIEW -->
+  <div id="main-view" style="display:none;">
+    <div class="card">
+      <div class="status-row">
+        <div class="status-dot" id="status-dot"></div>
+        <span class="status-label" id="status-label">Initializing...</span>
+        <span class="status-sub" id="status-sub"></span>
+      </div>
+      <div class="token-bar" id="token-preview">Waiting...</div>
+      <div class="timer-row">
+        <div class="timer-bar-wrap"><div class="timer-bar" id="timer-bar" style="width:100%"></div></div>
+        <span class="timer-label" id="timer-label">--:--</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="signOut()">Sign out</button>
+        <button class="btn btn-primary" onclick="refreshNow()" id="refresh-btn">↻ Refresh Token</button>
+      </div>
+    </div>
+
+    <div class="scopes-card" id="scopes-card" style="display:none;">
+      <div class="scopes-title">✓ Active permissions</div>
+      <div class="scope-pills" id="scope-pills"></div>
+    </div>
+
+    <div class="howto">
+      <div class="howto-title">How to use with Claude</div>
+      <ol>
+        <li>Keep this tab <span>pinned</span> in Chrome while chatting with Claude</li>
+        <li>Ask Claude anything: <em>"Check my inbox"</em>, <em>"Schedule a meeting"</em>, <em>"Add a task"</em></li>
+        <li>Claude uses <span>Claude in Chrome</span> to read the token automatically</li>
+        <li>Token auto-refreshes every <span>50 min</span> — no action needed</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="footer">Claude × Microsoft 365 Relay &nbsp;·&nbsp; Token never leaves your browser</div>
+</div>
+
+<script>
+// ── KEY INSIGHT: Use THIS FILE's own URL as the redirect URI ──
+// When the popup redirects back to this same file with #access_token=...,
+// we can read it directly from the popup's location.hash — same origin!
+
+const CLIENT_ID = 'c497e313-c5d0-4b45-92e2-4cea961562c9';
+const TENANT_ID = '91d8c72c-8068-4ff9-9d1f-ea14c43b894d';
+const SCOPES = 'openid profile email User.Read Mail.ReadWrite Mail.Send Calendars.ReadWrite Contacts.ReadWrite Tasks.ReadWrite';
+const TOKEN_LIFETIME = 60 * 60 * 1000;
+const REFRESH_INTERVAL = 50 * 60 * 1000;
+
+// The redirect URI is this file itself
+const REDIRECT_URI = window.location.href.split('#')[0].split('?')[0];
+
+let currentToken = null, tokenExpiry = null, refreshTimer = null, countdownTimer = null;
+
+// Exposed for Claude in Chrome
+window.CLAUDE_MS365_TOKEN = null;
+window.CLAUDE_MS365_READY = false;
+window.CLAUDE_MS365_USER = null;
+
+// Show this file's path in the setup instructions
+document.getElementById('this-url').textContent = REDIRECT_URI;
+
+// ── CHECK IF WE LANDED HERE AS A REDIRECT (popup scenario) ──
+// If this page loaded with an access_token in the hash, we're in the popup
+// Post it to the opener and close
+if (window.location.hash.includes('access_token')) {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const t = params.get('access_token');
+  if (t && window.opener) {
+    window.opener.postMessage({ type: 'MS365_TOKEN', token: t }, '*');
+    window.close();
+  }
+}
+
+function buildAuthUrl(prompt) {
+  return `https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/authorize`
+    + `?client_id=${encodeURIComponent(CLIENT_ID)}`
+    + `&response_type=token`
+    + `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`
+    + `&scope=${encodeURIComponent(SCOPES)}`
+    + `&response_mode=fragment`
+    + `&nonce=${Math.random().toString(36).slice(2)}`
+    + `&prompt=${prompt || 'select_account'}`;
+}
+
+function showSignin() {
+  document.getElementById('setup-view').style.display = 'none';
+  document.getElementById('signin-view').style.display = 'block';
+}
+
+function signIn() {
+  const btn = document.getElementById('signin-btn');
+  const msg = document.getElementById('signin-msg');
+  btn.innerHTML = '<span class="spin"></span> Opening sign-in...';
+  btn.disabled = true;
+  msg.className = 'msg';
+  openAuthPopup('select_account', handleTokenResult);
+}
+
+function refreshNow() {
+  const btn = document.getElementById('refresh-btn');
+  btn.innerHTML = '<span class="spin"></span> Refreshing...';
+  btn.disabled = true;
+  openAuthPopup('select_account', (token) => {
+    btn.innerHTML = '↻ Refresh Token';
+    btn.disabled = false;
+    if (token) setToken(token);
+  });
+}
+
+function handleTokenResult(token) {
+  const btn = document.getElementById('signin-btn');
+  const msg = document.getElementById('signin-msg');
+  btn.innerHTML = 'Sign in with Microsoft';
+  btn.disabled = false;
+  if (token) {
+    setToken(token);
+  } else {
+    msg.className = 'msg err';
+    msg.textContent = 'Sign-in was cancelled or failed. Please try again.';
+  }
+}
+
+function openAuthPopup(prompt, callback) {
+  const w = 520, h = 640;
+  const left = Math.round((screen.width - w) / 2);
+  const top = Math.round((screen.height - h) / 2);
+  const popup = window.open(buildAuthUrl(prompt), 'ms_auth',
+    `width=${w},height=${h},left=${left},top=${top},resizable=yes`);
+
+  if (!popup) {
+    alert('Popup blocked! Please allow popups for this page.');
+    callback(null);
+    return;
+  }
+
+  // Listen for postMessage from the popup (which will be this same page redirected)
+  let done = false;
+  function onMessage(e) {
+    if (e.data && e.data.type === 'MS365_TOKEN') {
+      done = true;
+      window.removeEventListener('message', onMessage);
+      clearTimeout(timeout);
+      callback(e.data.token);
+    }
+  }
+  window.addEventListener('message', onMessage);
+
+  // Also poll as fallback (in case postMessage doesn't fire)
+  const poll = setInterval(() => {
+    if (done) { clearInterval(poll); return; }
+    try {
+      if (popup.closed) {
+        clearInterval(poll);
+        if (!done) { window.removeEventListener('message', onMessage); callback(null); }
+        return;
+      }
+      // If popup is back on same origin, try reading directly
+      const href = popup.location.href;
+      if (href && href.includes('access_token')) {
+        clearInterval(poll);
+        const hash = popup.location.hash;
+        const params = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
+        const t = params.get('access_token');
+        try { popup.close(); } catch(e) {}
+        if (!done) { done = true; window.removeEventListener('message', onMessage); callback(t); }
+      }
+    } catch(e) { /* cross-origin — keep waiting */ }
+  }, 300);
+
+  const timeout = setTimeout(() => {
+    clearInterval(poll);
+    window.removeEventListener('message', onMessage);
+    try { popup.close(); } catch(e) {}
+    if (!done) callback(null);
+  }, 180000);
+}
+
+function setToken(t) {
+  currentToken = t;
+  tokenExpiry = Date.now() + TOKEN_LIFETIME;
+  sessionStorage.setItem('claude_ms365_token', t);
+  sessionStorage.setItem('claude_ms365_expiry', String(tokenExpiry));
+
+  window.CLAUDE_MS365_TOKEN = t;
+  window.CLAUDE_MS365_READY = true;
+
+  try {
+    const payload = JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    window.CLAUDE_MS365_USER = payload.name || payload.unique_name || null;
+    const scopes = (payload.scp || '').split(' ').filter(s => !['openid','profile','email'].includes(s));
+    if (scopes.length) {
+      document.getElementById('scope-pills').innerHTML = scopes.map(s => `<span class="scope-pill">${s}</span>`).join('');
+      document.getElementById('scopes-card').style.display = 'block';
+    }
+  } catch(e) {}
+
+  updateUI();
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(silentRefresh, REFRESH_INTERVAL);
+  startCountdown();
+
+  ['setup-view','signin-view'].forEach(id => document.getElementById(id).style.display = 'none');
+  document.getElementById('main-view').style.display = 'block';
+}
+
+function updateUI() {
+  document.getElementById('status-dot').className = 'status-dot ' + (currentToken ? 'active' : 'expired');
+  document.getElementById('status-label').textContent = currentToken
+    ? 'Connected' + (window.CLAUDE_MS365_USER ? ' — ' + window.CLAUDE_MS365_USER : '')
+    : 'Disconnected';
+  document.getElementById('token-preview').textContent = currentToken
+    ? currentToken.substring(0, 80) + '...' : 'No token';
+}
+
+function startCountdown() {
+  if (countdownTimer) clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => {
+    const remaining = (tokenExpiry - Date.now()) / 1000;
+    const pct = Math.max(0, (remaining / (TOKEN_LIFETIME / 1000)) * 100);
+    const bar = document.getElementById('timer-bar');
+    bar.style.width = pct + '%';
+    bar.className = 'timer-bar' + (pct < 20 ? ' critical' : pct < 40 ? ' warning' : '');
+    const t = formatTime(remaining);
+    document.getElementById('timer-label').textContent = t;
+    document.getElementById('status-sub').textContent = t;
+    if (remaining <= 0) { clearInterval(countdownTimer); silentRefresh(); }
+  }, 1000);
+}
+
+function silentRefresh() {
+  openAuthPopup('none', (token) => {
+    if (token) { setToken(token); }
+    else {
+      window.CLAUDE_MS365_READY = false;
+      document.getElementById('status-dot').className = 'status-dot expired';
+      document.getElementById('status-label').textContent = 'Token expired — click Refresh';
+    }
+  });
+}
+
+function signOut() {
+  currentToken = null; tokenExpiry = null;
+  window.CLAUDE_MS365_TOKEN = null; window.CLAUDE_MS365_READY = false; window.CLAUDE_MS365_USER = null;
+  sessionStorage.removeItem('claude_ms365_token');
+  sessionStorage.removeItem('claude_ms365_expiry');
+  if (refreshTimer) clearTimeout(refreshTimer);
+  if (countdownTimer) clearInterval(countdownTimer);
+  document.getElementById('main-view').style.display = 'none';
+  document.getElementById('scopes-card').style.display = 'none';
+  document.getElementById('signin-view').style.display = 'block';
+}
+
+function formatTime(s) {
+  if (s <= 0) return 'Expired';
+  return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+}
+
+// Init — restore from sessionStorage
+const stored = sessionStorage.getItem('claude_ms365_token');
+const storedExpiry = parseInt(sessionStorage.getItem('claude_ms365_expiry') || '0');
+if (stored && storedExpiry > Date.now()) {
+  setToken(stored);
+} else {
+  document.getElementById('setup-view').style.display = 'block';
+}
+</script>
+</body>
+</html>
